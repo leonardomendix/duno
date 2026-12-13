@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Placar de cartas</title>
+<meta name="claude:search" content="A bilingual Portuguese and English scoreboard for counting who wins card games such as UNO. Tap a player's colorful card to add a win, then see the standings as bars, a history of rounds with undo, and lists to manage players, games and a shared table code. Looks like a hand of bright UNO-style cards under a red band; a game night score tracker or tally counter.">
+<meta name="theme-color" content="#d7262d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+/* Supabase (placar compartilhado / shared scoreboard)
+   PT: cole a URL do projeto e a chave publishable (ou anon) do Supabase. Deixe vazio para salvar só neste aparelho.
+   EN: paste your Supabase project URL and publishable (or anon) key. Leave empty to save on this device only. */
+window.CARD_CONFIG = {
+  SUPABASE_URL: "",
+  SUPABASE_ANON_KEY: ""
+};
+</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15121a);--ink:light-dark(#1b1613,#f5f1eb);--mute:light-dark(#6d635c,#aaa29b);--line:light-dark(#e8e1d9,#2e2934);--panel:light-dark(#f6f1ea,#1f1b25);--red:#d7262d;--blue:#1f5fd6;--yellow:#ffc928;--green:#1c9a51;--d:'Lilita One',Impact,'Arial Black',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,4vw,34px)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.scroll{overflow-x:auto}
+.btn{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);background:transparent;font-weight:700}
+.btn.solid{background:var(--ink);color:var(--bg)}
+input{font-size:16px;min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+input:focus{border-color:var(--blue);outline:none}
+.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:#fff;padding-top:20px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(36px,6vw,52px);text-shadow:3px 3px 0 #1b1613}
+.tools{display:flex;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.25);font-size:14px;font-weight:500;white-space:nowrap}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;background:#d9d2cc}
+.chip.live::before{background:#74ffa6}
+.chip.off::before{background:var(--yellow)}
+.lang{display:flex;background:rgba(0,0,0,.25);border-radius:999px;padding:3px}
+.lang button{min-height:38px;min-width:46px;border:0;border-radius:999px;background:none;color:#fff;font-weight:700}
+.lang button[aria-pressed=true]{background:#fff;color:var(--red)}
+.top p{margin:8px 0 20px;max-width:60ch;font-size:17px}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:none;min-height:50px;padding:0 22px;border:0;border-radius:14px 14px 0 0;background:rgba(0,0,0,.22);color:#fff;font-family:var(--d);font-size:21px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs .add{background:none;border:2px dashed rgba(255,255,255,.65);border-bottom:0}
+</style>
+<header class="top">
+  <div class="wrap bar">
+    <h1 data-t="title">Placar de cartas</h1>
+    <div class="tools">
+      <span id="sync" class="chip">Só neste aparelho</span>
+      <div class="lang" role="group" aria-label="Idioma / Language">
+        <button data-lang="pt" aria-pressed="true">PT</button><button data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <p data-t="sub">Quem está ganhando? Toque no cartão de quem venceu a partida.</p>
+    <nav id="tabs" class="tabs scroll" role="tablist"></nav>
+  </div>
+</header>
+
+<main>
+<style>
+.play{padding-top:24px;padding-bottom:36px}
+.hint{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.hint p{margin:0;font-size:17px;font-weight:500}
+.sample{background:var(--panel);border-radius:14px;padding:10px 10px 10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,40vw),1fr));gap:clamp(10px,2vw,18px)}
+.card{--c:var(--red);position:relative;aspect-ratio:5/7;border:7px solid #fff;border-radius:18px;background:var(--c);box-shadow:0 0 0 1px var(--line),0 6px 0 rgba(0,0,0,.13);color:#fff;padding:0;margin:0;overflow:hidden;transition:transform .12s}
+button.card:active{transform:scale(.96) rotate(-1deg)}
+.card.blue{--c:var(--blue)}.card.yellow{--c:var(--yellow);color:#1b1613}.card.green{--c:var(--green)}
+.card .nm{position:absolute;left:10px;top:7px;right:44px;font-family:var(--d);font-size:clamp(18px,3.4vw,22px);line-height:1.1;text-align:left;text-shadow:2px 2px 0 rgba(0,0,0,.3);overflow-wrap:anywhere}
+.card.yellow .nm{text-shadow:none}
+.card .ov{position:absolute;left:50%;top:54%;width:80%;height:62%;background:#fff;border-radius:50%;transform:translate(-50%,-50%) rotate(-28deg);display:grid;place-items:center}
+.card b{display:block;transform:rotate(28deg);font-family:var(--d);font-weight:400;font-size:clamp(46px,11vw,72px);line-height:1;color:var(--c);text-shadow:3px 3px 0 #1b1613}
+.card .st{position:absolute;left:10px;bottom:6px;font-size:13px;font-weight:700}
+.card .cr{position:absolute;right:7px;top:7px;background:var(--yellow);color:#1b1613;font-family:var(--d);border-radius:999px;padding:1px 9px;font-size:16px}
+.card.yellow .cr{background:#1b1613;color:var(--yellow)}
+.card.bump b{animation:bump .4s}
+@keyframes bump{40%{transform:rotate(28deg) scale(1.35)}}
+.card.newp{background:var(--panel);border:3px dashed var(--line);box-shadow:none;color:var(--ink);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:14px}
+.newp strong{font-family:var(--d);font-weight:400;font-size:22px;line-height:1.1}
+.empty{font-size:19px;font-weight:500;margin:0 0 16px}
+</style>
+<section class="wrap play" aria-label="Placar">
+  <div id="sample" class="sample" hidden><span data-t="sample">Estes são dados de exemplo.</span><button id="clear" class="btn" data-t="clearSample">Apagar exemplo</button></div>
+  <div class="hint"><p id="hint"></p><button id="undo" class="btn" data-t="undo">Desfazer última</button></div>
+  <p id="empty" class="empty" data-t="empty" hidden>Quem está jogando? Adicione os jogadores para começar.</p>
+  <div id="grid" class="grid">
+    <div id="cards" style="display:contents"></div>
+    <form class="card newp" data-form="player">
+      <strong data-t="addPlayer">Novo jogador</strong>
+      <input name="n" maxlength="30" required autocomplete="off" data-ph="playerPh" placeholder="Nome do jogador" aria-label="Nome do jogador">
+      <button class="btn solid" data-t="add">Adicionar</button>
+    </form>
+  </div>
+</section>
+
+<style>
+.stats{display:grid;gap:36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));padding-bottom:48px}
+.lb{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:14px}
+.lb li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.lb .pos{font-family:var(--d);font-size:24px;grid-row:span 3;align-self:start}
+.lb .pn{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.lb .n{font-family:var(--d);font-size:24px}
+.lb .track{grid-column:2/4;height:16px;border-radius:999px;background:var(--panel);overflow:hidden}
+.lb .fill{display:block;height:100%;border-radius:999px;background:var(--c);transition:width .4s}
+.lb small{grid-column:2/4;color:var(--mute);font-size:13px}
+.hist{list-style:none;margin:18px 0 0;padding:0}
+.hist li{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+.hist .dot{width:16px;height:22px;border-radius:4px;background:var(--c);flex:none}
+.hist .when{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+.x{flex:none;width:44px;height:44px;border:0;background:none;border-radius:50%;font-size:24px;line-height:1;color:var(--mute)}
+.x:hover{background:var(--panel);color:var(--red)}
+</style>
+<section class="wrap stats">
+  <div><h2 data-t="lead">Classificação</h2><ol id="lb" class="lb"></ol></div>
+  <div><h2 data-t="hist">Partidas</h2><ul id="hist" class="hist"></ul></div>
+</section>
+
+<style>
+.manage{background:var(--panel);padding:44px 0 56px}
+.mg{display:grid;gap:36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.list{list-style:none;padding:0;margin:14px 0}
+.list li{display:flex;gap:6px;align-items:center;padding:3px 0}
+.list input{flex:1;background:var(--bg)}
+.sw{flex:none;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0}
+.sw i{width:24px;height:32px;border-radius:5px;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.del{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:none;color:var(--red);font-weight:700}
+.del.arm{background:var(--red);color:#fff}
+.addrow{display:flex;gap:8px;margin:10px 0}
+.addrow input{flex:1}
+.code{font-family:var(--d);font-size:30px;margin:12px 0 4px;overflow-wrap:anywhere}
+.mg p{margin:6px 0}
+.setup{margin-top:32px;font-size:14px}
+</style>
+<section class="manage">
+  <div class="wrap mg">
+    <div>
+      <h2 data-t="players">Jogadores</h2>
+      <ul id="plist" class="list"></ul>
+    </div>
+    <div>
+      <h2 data-t="games">Jogos</h2>
+      <ul id="glist" class="list"></ul>
+      <form class="addrow" data-form="game">
+        <input id="gname" name="n" maxlength="30" required autocomplete="off" data-ph="gamePh" placeholder="Nome do jogo" aria-label="Nome do jogo">
+        <button class="btn solid" data-t="add">Adicionar</button>
+      </form>
+    </div>
+    <div>
+      <h2 data-t="room">Mesa</h2>
+      <p id="code" class="code"></p>
+      <p class="mute" data-t="roomHelp">Quem abrir este link vê e marca o mesmo placar.</p>
+      <div class="addrow"><input id="link" readonly aria-label="Link"><button id="copy" class="btn solid" data-t="copy">Copiar link</button></div>
+      <p class="mute" data-t="joinHelp">Para entrar em outra mesa, digite o código dela.</p>
+      <form class="addrow" data-form="join">
+        <input name="n" maxlength="40" required autocomplete="off" data-ph="joinPh" placeholder="codigo-da-mesa" aria-label="codigo-da-mesa">
+        <button class="btn" data-t="join">Entrar</button>
+      </form>
+    </div>
+  </div>
+  <p id="setup" class="wrap mute setup" data-t="setup" hidden></p>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 18px;display:flex;gap:14px;align-items:center;transition:transform .25s;z-index:9;max-width:calc(100vw - 32px);font-weight:500}
+.toast.on{transform:translate(-50%,0)}
+.toast button{flex:none;min-height:44px;border:0;border-radius:12px;background:var(--yellow);color:#1b1613;font-weight:700;padding:0 16px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:8}
+</style>
+<div id="toast" class="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tundo" data-t="undoShort">Desfazer</button></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+{
+const CFG = window.CARD_CONFIG || {};
+const T = {
+  pt: {title:'Placar de cartas',sub:'Quem está ganhando? Toque no cartão de quem venceu a partida.',hint:'Toque no cartão de quem venceu uma partida de {g}.',undo:'Desfazer última',undoShort:'Desfazer',newGame:'+ Jogo',gamePh:'Nome do jogo',playerPh:'Nome do jogador',add:'Adicionar',addPlayer:'Novo jogador',lead:'Classificação',hist:'Partidas',noHist:'Nenhuma partida de {g} ainda. A primeira vitória aparece aqui.',noLead:'Adicione jogadores para ver a classificação.',total:'{n} no total, somando todos os jogos',streak:'{n} seguidas',won:'+1 para {p} em {g}',undone:'Vitória desfeita',players:'Jogadores',games:'Jogos',room:'Mesa',roomHelp:'Quem abrir este link vê e marca o mesmo placar.',copy:'Copiar link',copied:'Link copiado',join:'Entrar',joinPh:'codigo-da-mesa',joinHelp:'Para entrar em outra mesa, digite o código dela.',live:'Ao vivo',local:'Só neste aparelho',conn:'Conectando',off:'Sem conexão',remove:'Remover',confirm:'Confirmar?',empty:'Quem está jogando? Adicione os jogadores para começar.',sample:'Estes são dados de exemplo.',clearSample:'Apagar exemplo',err:'Não foi possível salvar. Confira a conexão e tente de novo.',setup:'Para o placar aparecer igual em todos os celulares, coloque as chaves do Supabase no index.html (veja o README).',color:'Trocar cor',win1:'vitória',winN:'vitórias',today:'hoje',yest:'ontem',delWin:'Apagar esta partida',addAria:'Somar vitória para {p}. Agora: {n}',lastGame:'É preciso ter pelo menos um jogo.',first:'1º',copyFail:'Selecione o link e copie.'},
+  en: {title:'Card scoreboard',sub:"Who's winning? Tap the card of whoever won the round.",hint:'Tap the card of whoever won a round of {g}.',undo:'Undo last',undoShort:'Undo',newGame:'+ Game',gamePh:'Game name',playerPh:'Player name',add:'Add',addPlayer:'New player',lead:'Standings',hist:'Rounds',noHist:'No rounds of {g} yet. The first win shows up here.',noLead:'Add players to see the standings.',total:'{n} in total, across all games',streak:'{n} in a row',won:'+1 for {p} in {g}',undone:'Win undone',players:'Players',games:'Games',room:'Table',roomHelp:'Anyone who opens this link sees and scores the same board.',copy:'Copy link',copied:'Link copied',join:'Join',joinPh:'table-code',joinHelp:'To join another table, type its code.',live:'Live',local:'This device only',conn:'Connecting',off:'Offline',remove:'Remove',confirm:'Confirm?',empty:"Who's playing? Add the players to start.",sample:'This is sample data.',clearSample:'Clear sample',err:"Couldn't save. Check the connection and try again.",setup:'To show the same board on every phone, put your Supabase keys in index.html (see the README).',color:'Change color',win1:'win',winN:'wins',today:'today',yest:'yesterday',delWin:'Delete this round',addAria:'Add a win for {p}. Now: {n}',lastGame:'Keep at least one game.',first:'1st',copyFail:'Select the link and copy it.'}
+};
+const COLS = ['red','blue','yellow','green'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+const now = () => new Date().toISOString();
+const clean = s => String(s || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+const newRoom = () => 'mesa-' + Math.random().toString(36).slice(2, 8);
+
+let lang = store.get('lang', /^en/i.test(navigator.language || '') ? 'en' : 'pt');
+const t = (k, v = {}) => (T[lang][k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+
+let room = clean(location.hash.slice(1));
+if (room.length < 4) room = clean(store.get('room', ''));
+if (room.length < 4) room = newRoom();
+const setHash = () => { try { history.replaceState(null, '', '#' + room); } catch(e){} };
+store.set('room', room); setHash();
+
+let S = {players:[], games:[], wins:[], sample:false};
+let cur = store.get('game:' + room, null);
+let sb = null, sync = 'local', chan = null, reloadTimer = null, lastWin = null;
+const key = () => 'cs:' + room;
+
+function seed(){
+  const players = ['Ana','Bruno','Carla','Diego'].map((name, i) => ({id:uid(), room, name, color:i, created_at:now()}));
+  const games = [{id:uid(), room, name:'UNO', created_at:now()}, {id:uid(), room, name:'Buraco', created_at:now()}];
+  const order = [0,1,0,2,0,3,1,0,2,0,1,1,0,3,2,0,1,0];
+  const start = Date.now() - order.length * 3 * 36e5;
+  const wins = order.map((p, i) => ({id:uid(), room, game_id:games[i % 4 === 3 ? 1 : 0].id, player_id:players[p].id, created_at:new Date(start + i * 3 * 36e5).toISOString()}));
+  return {players, games, wins, sample:true};
+}
+
+async function load(){
+  if (sb){
+    const res = await Promise.all(['players','games','wins'].map(tb => sb.from(tb).select('*').eq('room', room).order('created_at')));
+    if (res.some(r => r.error)){ setSync('off'); toast(t('err')); return; }
+    S = {players:res[0].data, games:res[1].data, wins:res[2].data, sample:false};
+  } else {
+    S = store.get(key(), null);
+    if (!S){ S = store.get('seeded', false) ? {players:[], games:[], wins:[], sample:false} : seed(); store.set('seeded', true); }
+    store.set(key(), S);
+  }
+  if (!S.games.length) await op('insert', 'games', {id:uid(), room, name:'UNO', created_at:now()});
+  render();
+}
+
+async function op(kind, tb, row){
+  if (kind === 'insert') S[tb].push(row);
+  else if (kind === 'delete'){
+    S[tb] = S[tb].filter(r => r.id !== row.id);
+    if (tb !== 'wins'){ const f = tb === 'players' ? 'player_id' : 'game_id'; S.wins = S.wins.filter(w => w[f] !== row.id); }
+  } else { const r = S[tb].find(r => r.id === row.id); if (r) Object.assign(r, row); }
+  render();
+  if (!sb){ store.set(key(), S); return true; }
+  const q = sb.from(tb);
+  const {id, ...patch} = row;
+  const {error} = kind === 'insert' ? await q.insert(row)
+    : kind === 'delete' ? await q.delete().eq('id', id).eq('room', room)
+    : await q.update(patch).eq('id', id).eq('room', room);
+  if (error){ toast(t('err')); await load(); return false; }
+  return true;
+}
+
+const when = iso => {
+  const d = new Date(iso), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
+  const loc = lang === 'pt' ? 'pt-BR' : 'en-GB';
+  const tm = d.toLocaleTimeString(loc, {hour:'2-digit', minute:'2-digit'});
+  const day = x => x.toDateString();
+  if (day(d) === day(n)) return t('today') + ', ' + tm;
+  if (day(d) === day(y)) return t('yest') + ', ' + tm;
+  return d.toLocaleDateString(loc, {day:'numeric', month:'short'}) + ', ' + tm;
+};
+const wins = n => n + ' ' + (n === 1 ? t('win1') : t('winN'));
+
+function setSync(s){ sync = s; const c = $('#sync'); c.className = 'chip ' + s; c.textContent = t(s); }
+
+function render(){
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.title = t('title');
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  for (const el of document.querySelectorAll('[data-ph]')){ el.placeholder = t(el.dataset.ph); el.setAttribute('aria-label', t(el.dataset.ph)); }
+  for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
+  setSync(sync);
+
+  const g = S.games.find(x => x.id === cur) || S.games[0];
+  if (!g) return;
+  cur = g.id; store.set('game:' + room, cur);
+  const gw = S.wins.filter(w => w.game_id === cur).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+  const cnt = {}; for (const w of gw) cnt[w.player_id] = (cnt[w.player_id] || 0) + 1;
+  const all = {}; for (const w of S.wins) all[w.player_id] = (all[w.player_id] || 0) + 1;
+  const count = id => cnt[id] || 0;
+  let sp = null, sn = 0;
+  for (let i = gw.length - 1; i >= 0; i--){ if (sp === null) sp = gw[i].player_id; if (gw[i].player_id !== sp) break; sn++; }
+  const ranked = [...S.players].sort((a, b) => count(b.id) - count(a.id) || a.name.localeCompare(b.name));
+  const topN = ranked.length ? count(ranked[0].id) : 0;
+  const top = topN > 0 && (ranked.length < 2 || count(ranked[1].id) < topN) ? ranked[0].id : null;
+
+  $('#tabs').innerHTML = S.games.map(x => `<button role="tab" aria-selected="${x.id === cur}" data-game="${esc(x.id)}">${esc(x.name)}</button>`).join('')
+    + `<button class="add" data-act="newgame">${esc(t('newGame'))}</button>`;
+  $('#hint').textContent = t('hint', {g:g.name});
+  $('#hint').parentElement.hidden = !S.players.length;
+  $('#empty').hidden = !!S.players.length;
+  $('#undo').disabled = !gw.length;
+  $('#sample').hidden = !S.sample;
+
+  $('#cards').innerHTML = S.players.map(p => {
+    const n = count(p.id);
+    return `<button class="card ${COLS[p.color % 4]}" data-win="${esc(p.id)}" aria-label="${esc(t('addAria', {p:p.name, n:wins(n)}))}">`
+      + `<span class="nm">${esc(p.name)}</span>`
+      + (p.id === top ? `<span class="cr">${esc(t('first'))}</span>` : '')
+      + `<span class="ov"><b>${n}</b></span>`
+      + (p.id === sp && sn > 1 ? `<span class="st">${esc(t('streak', {n:sn}))}</span>` : '')
+      + `</button>`;
+  }).join('');
+
+  const max = Math.max(1, topN);
+  $('#lb').innerHTML = ranked.length ? ranked.map(p => {
+    const n = count(p.id), pos = 1 + ranked.filter(o => count(o.id) > n).length;
+    return `<li style="--c:var(--${COLS[p.color % 4]})"><span class="pos">${pos}</span><span class="pn">${esc(p.name)}</span><span class="n">${n}</span>`
+      + `<span class="track"><span class="fill" style="width:${n / max * 100}%"></span></span><small>${esc(t('total', {n:wins(all[p.id] || 0)}))}</small></li>`;
+  }).join('') : `<li class="mute">${esc(t('noLead'))}</li>`;
+
+  const pmap = Object.fromEntries(S.players.map(p => [p.id, p]));
+  const rows = gw.slice(-30).reverse().filter(w => pmap[w.player_id]);
+  $('#hist').innerHTML = rows.length ? rows.map(w => {
+    const p = pmap[w.player_id];
+    return `<li style="--c:var(--${COLS[p.color % 4]})"><span class="dot"></span><b>${esc(p.name)}</b><span class="when">${esc(when(w.created_at))}</span>`
+      + `<button class="x" data-delwin="${esc(w.id)}" aria-label="${esc(t('delWin'))}" title="${esc(t('delWin'))}">×</button></li>`;
+  }).join('') : `<li class="mute">${esc(t('noHist', {g:g.name}))}</li>`;
+
+  const editing = id => document.activeElement && document.activeElement.closest && document.activeElement.closest(id);
+  if (!editing('#plist')) $('#plist').innerHTML = S.players.map(p =>
+    `<li style="--c:var(--${COLS[p.color % 4]})"><button class="sw" data-color="${esc(p.id)}" aria-label="${esc(t('color'))}" title="${esc(t('color'))}"><i></i></button>`
+    + `<input value="${esc(p.name)}" maxlength="30" data-rename="players" data-id="${esc(p.id)}" aria-label="${esc(t('playerPh'))}">`
+    + `<button class="del" data-del="players" data-id="${esc(p.id)}">${esc(t('remove'))}</button></li>`).join('');
+  if (!editing('#glist')) $('#glist').innerHTML = S.games.map(x =>
+    `<li><input value="${esc(x.name)}" maxlength="30" data-rename="games" data-id="${esc(x.id)}" aria-label="${esc(t('gamePh'))}">`
+    + `<button class="del" data-del="games" data-id="${esc(x.id)}">${esc(t('remove'))}</button></li>`).join('');
+
+  $('#code').textContent = room;
+  $('#link').value = location.href.split('#')[0] + '#' + room;
+  $('#setup').hidden = !!sb;
+}
+
+/* confetti */
+const cv = $('#fx'), cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
+let parts = [], raf = 0;
+function burst(el){
+  if (still.matches || !el) return;
+  const r = el.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cols = ['#d7262d','#1f5fd6','#ffc928','#1c9a51'];
+  for (let i = 0; i < 44; i++) parts.push({x:r.left + r.width/2, y:r.top + r.height/2, vx:(Math.random() - .5) * 10, vy:-Math.random() * 10 - 3, a:Math.random() * 6, c:cols[i % 4], life:55 + Math.random() * 20});
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick(){
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  parts = parts.filter(p => p.life-- > 0);
+  for (const p of parts){ p.vy += .38; p.x += p.vx; p.y += p.vy; p.a += .2; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.fillRect(-4, -6, 8, 12); cx.restore(); }
+  raf = parts.length ? requestAnimationFrame(tick) : 0;
+}
+
+let toastTimer;
+function toast(msg, withUndo){
+  $('#tmsg').textContent = msg; $('#tundo').hidden = !withUndo;
+  $('#toast').classList.add('on'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('on'), 4000);
+}
+
+function win(pid){
+  const p = S.players.find(x => x.id === pid), g = S.games.find(x => x.id === cur);
+  if (!p || !g) return;
+  const row = {id:uid(), room, game_id:cur, player_id:pid, created_at:now()};
+  lastWin = row.id;
+  op('insert', 'wins', row);
+  const card = document.querySelector(`[data-win="${CSS.escape(pid)}"]`);
+  if (card){ card.classList.add('bump'); card.focus({preventScroll:true}); }
+  burst(card);
+  toast(t('won', {p:p.name, g:g.name}), true);
+}
+function undoLast(){
+  const gw = S.wins.filter(w => w.game_id === cur).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+  const w = gw[gw.length - 1];
+  if (w){ op('delete', 'wins', {id:w.id}); toast(t('undone')); }
+}
+
+async function switchRoom(r){
+  room = r; store.set('room', room); setHash(); cur = store.get('game:' + room, null);
+  if (sb) subscribe();
+  await load();
+}
+
+function subscribe(){
+  if (chan) sb.removeChannel(chan);
+  setSync('conn');
+  const onChange = p => {
+    if (p.eventType === 'DELETE' || (p.new && p.new.room === room)){ clearTimeout(reloadTimer); reloadTimer = setTimeout(load, 300); }
+  };
+  chan = sb.channel('mesa:' + room);
+  for (const tb of ['players','games','wins']) chan.on('postgres_changes', {event:'*', schema:'public', table:tb}, onChange);
+  chan.subscribe(s => setSync(s === 'SUBSCRIBED' ? 'live' : (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') ? 'off' : 'conn'));
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b || b.type === 'submit' && b.form) return;
+  if (b.dataset.lang){ lang = b.dataset.lang; store.set('lang', lang); render(); return; }
+  if (b.dataset.game){ cur = b.dataset.game; render(); return; }
+  if (b.dataset.act === 'newgame'){ $('#gname').scrollIntoView({block:'center', behavior:still.matches ? 'auto' : 'smooth'}); $('#gname').focus({preventScroll:true}); return; }
+  if (b.dataset.win){ win(b.dataset.win); return; }
+  if (b.id === 'undo'){ undoLast(); return; }
+  if (b.id === 'tundo'){ if (lastWin && S.wins.some(w => w.id === lastWin)){ op('delete', 'wins', {id:lastWin}); lastWin = null; toast(t('undone')); } return; }
+  if (b.dataset.delwin){ op('delete', 'wins', {id:b.dataset.delwin}); return; }
+  if (b.dataset.color){ const p = S.players.find(x => x.id === b.dataset.color); if (p) op('update', 'players', {id:p.id, color:(p.color + 1) % 4}); return; }
+  if (b.dataset.del){
+    if (!b.classList.contains('arm')){ b.classList.add('arm'); b.textContent = t('confirm'); setTimeout(() => { b.classList.remove('arm'); b.textContent = t('remove'); }, 3000); return; }
+    if (b.dataset.del === 'games' && S.games.length < 2){ toast(t('lastGame')); return; }
+    op('delete', b.dataset.del, {id:b.dataset.id}); return;
+  }
+  if (b.id === 'clear'){ S = {players:[], games:[S.games[0]], wins:[], sample:false}; store.set(key(), S); render(); return; }
+  if (b.id === 'copy'){
+    try { await navigator.clipboard.writeText($('#link').value); toast(t('copied')); }
+    catch(err){ $('#link').focus(); $('#link').select(); toast(t('copyFail')); }
+  }
+});
+
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, v = (f.n ? f.n.value : '').trim().slice(0, 30);
+  if (!v) return;
+  if (f.dataset.form === 'player'){ op('insert', 'players', {id:uid(), room, name:v, color:S.players.length % 4, created_at:now()}); f.reset(); f.n.focus(); }
+  if (f.dataset.form === 'game'){ const id = uid(); cur = id; op('insert', 'games', {id, room, name:v, created_at:now()}); f.reset(); }
+  if (f.dataset.form === 'join'){ const r = clean(f.n.value); if (r.length >= 4 && r !== room) switchRoom(r); f.reset(); }
+});
+
+document.addEventListener('change', e => {
+  const i = e.target;
+  if (!i.dataset || !i.dataset.rename) return;
+  const v = i.value.trim().slice(0, 30);
+  if (v) op('update', i.dataset.rename, {id:i.dataset.id, name:v}); else render();
+});
+
+window.addEventListener('hashchange', () => { const r = clean(location.hash.slice(1)); if (r.length >= 4 && r !== room) switchRoom(r); });
+
+async function start(){
+  render();
+  if (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY){
+    setSync('conn');
+    try {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+      subscribe();
+    } catch(err){ sb = null; setSync('off'); toast(t('err')); }
+  }
+  await load();
+}
+start();
+}
+</script>
+</body>
+</html>
