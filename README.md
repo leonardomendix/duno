@@ -12,10 +12,10 @@ A win counter for UNO and other card games, in Portuguese and English.
 
 ## Português
 
-### 1. Publicar no GitHub Pages (grátis)
-1. Envie estes arquivos para um repositório no GitHub (ex.: `card-scores`).
-2. No repositório: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, pasta `/ (root)`. Salve.
-3. Em 1–2 minutos o app fica em `https://SEU-USUARIO.github.io/card-scores/`.
+### 1. Publicar no Cloudflare Pages (grátis)
+1. No painel da Cloudflare: **Workers & Pages → Create application → Pages → Connect to Git** e escolha este repositório.
+2. Framework preset: **None**. Build command: vazio. Build output directory: `/`. Clique em **Save and Deploy**.
+3. Cada push no `main` publica o app de novo automaticamente.
 
 Sem as chaves do Supabase o placar é salvo só no aparelho.
 
@@ -36,10 +36,10 @@ Sem as chaves do Supabase o placar é salvo só no aparelho.
 
 ## English
 
-### 1. Publish on GitHub Pages (free)
-1. Push these files to a GitHub repository (e.g. `card-scores`).
-2. In the repo: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, folder `/ (root)`. Save.
-3. In 1–2 minutes the app is live at `https://YOUR-USER.github.io/card-scores/`.
+### 1. Publish on Cloudflare Pages (free)
+1. In the Cloudflare dashboard: **Workers & Pages → Create application → Pages → Connect to Git** and pick this repository.
+2. Framework preset: **None**. Build command: empty. Build output directory: `/`. Click **Save and Deploy**.
+3. Every push to `main` republishes the app automatically.
 
 Without Supabase keys, scores are saved on the device only.
 
