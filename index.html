@@ -16,8 +16,8 @@
    PT: cole a URL do projeto e a chave publishable (ou anon) do Supabase. Deixe vazio para salvar só neste aparelho.
    EN: paste your Supabase project URL and publishable (or anon) key. Leave empty to save on this device only. */
 window.CARD_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://vtimbqqvrpcekzybihff.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_KFqjp9l6WpNFa1ThYNI37Q_NweBt4QE"
 };
 </script>
 <style>
@@ -452,7 +452,7 @@ async function start(){
   if (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY){
     setSync('conn');
     try {
-      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
       subscribe();
     } catch(err){ sb = null; setSync('off'); toast(t('err')); }
